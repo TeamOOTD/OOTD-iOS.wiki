@@ -38,7 +38,111 @@
   ```swift
   public private(set) var selectedIndex = 0
   ```
-- 코드 베이스 작업을 할 때, SwiftUI의 Preview 기능을 사용하는 것은 확실히 좋다.
+- 코드 베이스 작업을 할 때, SwiftUI의 Preview 기능을 사용하는 것은 확실히 좋다라는 것을 다시금 느꼈다.
+  - Snippet을 등록해서 사용하면 시간적인 효율이 정말 좋다.
+  - Preview에서 사용할 Device 종류를 열거형으로 만들어서 사용하는데, 새싹 2차 평가과제에서 받은 피드백을 반영했다.
+  - DeviceType이라는 네이밍에서 Type이라는 명사가 불필요하게 붙어있어 제거했고, rawValue를 이용해도 될 것을 메서드로 String을 반환하는 코드를 사용하고 있어서 제거했다. 그래서 깔끔해졌다.
+  ```swift
+  // 피드백 반영 전
+  // DeviceType.swift
+  enum DeviceType {
+    case iPhone8
+    case iPhone13Mini
+    case iPhone13ProMax
+
+    func name() -> String {
+        switch self {
+        case .iPhone8:
+            return "iPhone 8 Plus"
+        case .iPhone13Mini:
+            return "iPhone 13 mini"
+        case .iPhone13ProMax:
+            return "iPhone 13 Pro max"
+        }
+    }
+  }
+  ```
+  ```swift
+  // 피드백 반영 후
+  // Device.swift
+  public enum Device: String {
+    case iPhone8        = "iPhone 8"
+    case iPhone13mini   = "iPhone 13 mini"
+    case iPhone13ProMax = "iPhone 13 Pro max"
+    case iPhone14Pro    = "iPhone 14 Pro"
+  }
+  ```
+- TabBarController의 Appearance를 정해주는 코드는 어디에다가 작성하는 것이 좋을까?
+  - 현재는 TabBarController 내부에 메서드로 만들어주었다.
+  - TabBar의 경우 화면마다 속성이 달라지는 경우가 NavigationBar보다 적기 때문에 App Launching 시에 전역으로 지정해 줄 필요가 없다는 생각이 들었고, TabBarController가 init되는 시점에 적용해도 큰 문제가 없어보인다는 생각이 들었다.
+  - 다만, 이렇게 했을 때 문제라고 한다면 큰 규모의 앱의 전반적인 테마나 속성을 변경하려고 할 때 불편할 것 같다는 생각이 들었다. 차라리 테마를 관리하는 Manager 파일을 만들어서 NavigationBar Appearance, TabBar Appearance 등을 관리하도록 하는 것이 더 나아 보인다.
+
+- TabBarController에서 ViewControllers를 set해주는 코드 개선
+  - 기존 코드
+    - 기존에 내가 사용하던 방식은 viewController를 set해주는 코드가 분리되어 있어 산만한 느낌이 들었다.
+    - 하나의 메서드가 하나의 역할을 하도록 해야 하는데 여러 메서드가 그 역할을 나눠 가진 느낌이다.
+  ```swift
+  private func createTabBarViewController(_ tabStyle: TabStyle) -> UIViewController {
+    
+    switch tabStyle {
+    case .home:
+        let controller = UIStoryboard(name: "HomeViewController", bundle: nil)
+            .instantiateViewController(withIdentifier: "HomeViewController")
+        return UINavigationController(rootViewController: controller)
+    
+    case .trending:
+        let controller = UIStoryboard(name: "TrendViewController", bundle: nil)
+            .instantiateViewController(withIdentifier: "TrendViewController")
+        return UINavigationController(rootViewController: controller)
+        
+    case .cinema:
+        let controller = UIStoryboard(name: "CinemaViewController", bundle: nil)
+            .instantiateViewController(withIdentifier: "CinemaViewController")
+        return UINavigationController(rootViewController: controller)
+        
+    case .mypage:
+        return UINavigationController(rootViewController: UIViewController())
+    }
+  }
+  ```
+
+  ```swift
+  override func configure() {
+    super.configure()
+    
+    let viewControllers = tabBarItems.map(createTabBarViewController(_:))
+    tabBarItems.enumerated().forEach {
+        viewControllers[$0].tabBarItem = $1.asTabBarItem()
+    }
+    setViewControllers(viewControllers, animated: true)
+  }
+  ```
+  
+  - 개선 코드
+    - map 고차함수를 이용해서 ViewController의 배열을 반환하도록 메서드를 구현했고, 메서드가 하나의 역할을 온전히 하도록 만들었다.
+  ```swift
+    private func createTabBarViewController(_ tabBarItems: [TabBarItem]) -> [UIViewController] {
+
+        return tabBarItems.map { tabBarItem in
+            let viewController: UIViewController
+
+            switch tabBarItem {
+            case .todo:
+                viewController = UINavigationController(rootViewController: TodoViewController())
+
+            case .project:
+                viewController = UINavigationController(rootViewController: ProjectViewController())
+
+            case .profile:
+                viewController = UINavigationController(rootViewController: SettingViewController())
+            }
+
+            viewController.tabBarItem = tabBarItem.asTabBarItem()
+            return viewController
+        }
+  }
+  ```
+
 ### 📄 Reference
 
 - https://github.com/faganello60/CustomSegmentedControl
